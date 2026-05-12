@@ -1,0 +1,26 @@
+bin/
+obj/
+*.user
+*.suo
+.vs/
+*.swp
+
+*.db
+*.db-shm
+*.db-wal
+
+.env
+.env.local
+appsettings.Development.json
+appsettings.Local.json
+secrets/
+
+.idea/
+*.iml
+
+## VS Code
+.vscode/
+
+## OS
+.DS_Store
+Thumbs.db
