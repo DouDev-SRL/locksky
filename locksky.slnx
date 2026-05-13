@@ -1,5 +1,7 @@
 <Solution>
-  <Folder Name="/src/" />
+  <Folder Name="/src/">
+    <Project Path="src/Locksky.Infrastructure/Locksky.Infrastructure.csproj" />
+  </Folder>
   <Folder Name="/src/Locksky.Core/">
     <Project Path="src/Locksky.Core/Locksly.Core.csproj" />
   </Folder>
