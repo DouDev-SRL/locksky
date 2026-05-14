@@ -1,7 +1,8 @@
+using Locksky.API.Services;
+using Locksky.Core.Entities;
 using Locksky.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
-using Locksky.Core.Entities;
 
 namespace Locksky.API.Controllers;
 
@@ -10,10 +11,12 @@ namespace Locksky.API.Controllers;
 public class ResetController : ControllerBase
 {
     private readonly LockskeyDbContext _db;
+    private readonly AuditService _audit;
 
-    public ResetController(LockskeyDbContext db)
+    public ResetController(LockskeyDbContext db, AuditService audit)
     {
         _db = db;
+        _audit = audit;
     }
 
     [HttpPost("request")]
@@ -36,6 +39,7 @@ public class ResetController : ControllerBase
             }
         };
 
+        _audit.Register("RESET_REQUESTED", "ResetRequest", entityId: reset.Id.ToString(), details: new { targetEmail = dto.Email });
         _db.ResetRequests.Add(reset);
         await _db.SaveChangesAsync();
 
@@ -57,15 +61,21 @@ public class ResetController : ControllerBase
         if (reset.Otp.ExpiresAt < DateTimeOffset.UtcNow)
         {
             reset.Status = ResetRequestStatus.Expired;
+            _audit.Register("OTP_EXPIRED", "ResetRequest", entityId: reset.Id.ToString());
             await _db.SaveChangesAsync();
             return BadRequest(new { message = "El código expiró." });
         }
 
         if (!BCrypt.Net.BCrypt.Verify(dto.Otp, reset.Otp.CodeHash))
+        {
+            _audit.Register("OTP_INVALID", "ResetRequest", entityId: reset.Id.ToString());
+            await _db.SaveChangesAsync();
             return BadRequest(new { message = "Código incorrecto." });
+        }
 
         reset.Otp.UsedAt = DateTimeOffset.UtcNow;
         reset.Status = ResetRequestStatus.OtpValidated;
+        _audit.Register("OTP_VALIDATED", "ResetRequest", entityId: reset.Id.ToString());
         await _db.SaveChangesAsync();
 
         // TODO: día 4 — acá disparamos el webhook con el token temporal
