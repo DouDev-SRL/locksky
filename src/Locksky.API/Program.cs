@@ -16,6 +16,7 @@ builder.Services.AddDbContext<LockskeyDbContext>(options =>
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<AuditService>();
+builder.Services.AddHttpClient<WebhookService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
