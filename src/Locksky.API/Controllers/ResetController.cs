@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Locksky.API.Services;
 using Locksky.Core.Entities;
 using Locksky.Infrastructure.Persistence;
@@ -127,5 +128,5 @@ public class ResetController : ControllerBase
         Random.Shared.Next(100000, 999999).ToString();
 }
 
-public record ResetRequestDto(string Email);
-public record ValidateOtpDto(Guid ResetRequestId, string Otp);
+public record ResetRequestDto([property: Required, EmailAddress] string Email);
+public record ValidateOtpDto([property: Required] Guid ResetRequestId, [property: Required, StringLength(6, MinimumLength = 6)] string Otp);

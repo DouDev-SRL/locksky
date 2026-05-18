@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Locksky.API.Services;
 using Locksky.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -42,4 +43,7 @@ public class AuthController : ControllerBase
     }
 }
 
-public record LoginRequest(string Email, string Password);
+public record LoginRequest(
+    [property: Required, EmailAddress] string Email,
+    [property: Required, MinLength(8)] string Password
+);

@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Locksky.Core.Entities;
 using Locksky.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Authorization;
@@ -58,4 +59,8 @@ public class WebhooksController : ControllerBase
     }
 }
 
-public record CreateWebhookDto(string Name, string Url, string Secret);
+public record CreateWebhookDto(
+    [property: Required, StringLength(100, MinimumLength = 2)] string Name,
+    [property: Required, Url] string Url,
+    [property: Required, MinLength(16)] string Secret
+);
