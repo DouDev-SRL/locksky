@@ -12,17 +12,23 @@ public class ResetController : ControllerBase
 {
     private readonly LockskeyDbContext _db;
     private readonly AuditService _audit;
+    private readonly WebhookService _webhook;
+    private readonly TokenService _token;
+    private readonly IConfiguration _config;
 
-    public ResetController(LockskeyDbContext db, AuditService audit)
+    public ResetController(LockskeyDbContext db, AuditService audit, WebhookService webhook, TokenService token, IConfiguration config)
     {
         _db = db;
         _audit = audit;
+        _webhook = webhook;
+        _token = token;
+        _config = config;
     }
 
     [HttpPost("request")]
     public async Task<IActionResult> RequestReset([FromBody] ResetRequestDto dto)
     {
-        // TODO: día 5 — enviar el OTP por mail acá
+        // TODO: día 5 — enviar el OTP por mail en lugar de devolverlo en la respuesta
         var otp = GenerateOtp();
 
         var reset = new ResetRequest
@@ -43,7 +49,6 @@ public class ResetController : ControllerBase
         _db.ResetRequests.Add(reset);
         await _db.SaveChangesAsync();
 
-        // en producción esto no se devuelve, se manda por mail
         return Ok(new { resetRequestId = reset.Id, otp });
     }
 
@@ -75,11 +80,41 @@ public class ResetController : ControllerBase
 
         reset.Otp.UsedAt = DateTimeOffset.UtcNow;
         reset.Status = ResetRequestStatus.OtpValidated;
+
+        var encryptedToken = _token.Encrypt(
+            new { email = reset.TargetEmail, resetId = reset.Id, issuedAt = DateTimeOffset.UtcNow },
+            _config["Encryption:Key"]!
+        );
+
+        var activeWebhooks = await _db.WebhookEndpoints.Where(w => w.IsActive).ToListAsync();
+
+        var allOk = true;
+        foreach (var endpoint in activeWebhooks)
+        {
+            var dispatched = await _webhook.DispatchAsync(endpoint, dto.Otp, new
+            {
+                resetRequestId = reset.Id,
+                targetEmail = reset.TargetEmail,
+                token = encryptedToken
+            });
+
+            _audit.Register(
+                dispatched ? "WEBHOOK_OK" : "WEBHOOK_FAILED",
+                "WebhookEndpoint",
+                entityId: endpoint.Id.ToString(),
+                details: new { resetRequestId = reset.Id }
+            );
+
+            if (!dispatched) allOk = false;
+        }
+
+        reset.Status = allOk ? ResetRequestStatus.Completed : ResetRequestStatus.Failed;
+        reset.CompletedAt = DateTimeOffset.UtcNow;
+
         _audit.Register("OTP_VALIDATED", "ResetRequest", entityId: reset.Id.ToString());
         await _db.SaveChangesAsync();
 
-        // TODO: día 4 — acá disparamos el webhook con el token temporal
-        return Ok(new { message = "Identidad verificada." });
+        return Ok(new { message = "Identidad verificada, reset en proceso." });
     }
 
     private static string GenerateOtp() =>
