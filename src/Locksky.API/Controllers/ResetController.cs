@@ -14,21 +14,22 @@ public class ResetController : ControllerBase
     private readonly AuditService _audit;
     private readonly WebhookService _webhook;
     private readonly TokenService _token;
+    private readonly MailService _mail;
     private readonly IConfiguration _config;
 
-    public ResetController(LockskeyDbContext db, AuditService audit, WebhookService webhook, TokenService token, IConfiguration config)
+    public ResetController(LockskeyDbContext db, AuditService audit, WebhookService webhook, TokenService token, MailService mail, IConfiguration config)
     {
         _db = db;
         _audit = audit;
         _webhook = webhook;
         _token = token;
+        _mail = mail;
         _config = config;
     }
 
     [HttpPost("request")]
     public async Task<IActionResult> RequestReset([FromBody] ResetRequestDto dto)
     {
-        // TODO: día 5 — enviar el OTP por mail en lugar de devolverlo en la respuesta
         var otp = GenerateOtp();
 
         var reset = new ResetRequest
@@ -49,7 +50,9 @@ public class ResetController : ControllerBase
         _db.ResetRequests.Add(reset);
         await _db.SaveChangesAsync();
 
-        return Ok(new { resetRequestId = reset.Id, otp });
+        await _mail.SendOtpAsync(dto.Email, otp);
+
+        return Ok(new { resetRequestId = reset.Id });
     }
 
     [HttpPost("validate")]
@@ -113,6 +116,9 @@ public class ResetController : ControllerBase
 
         _audit.Register("OTP_VALIDATED", "ResetRequest", entityId: reset.Id.ToString());
         await _db.SaveChangesAsync();
+
+        if (allOk)
+            await _mail.SendResetConfirmationAsync(reset.TargetEmail);
 
         return Ok(new { message = "Identidad verificada, reset en proceso." });
     }
