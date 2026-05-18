@@ -18,6 +18,7 @@ builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<AuditService>();
 builder.Services.AddHttpClient<WebhookService>();
 builder.Services.AddSingleton<TokenService>();
+builder.Services.AddScoped<MailService>();
 
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     .AddJwtBearer(options =>
