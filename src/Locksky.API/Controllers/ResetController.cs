@@ -3,6 +3,7 @@ using Locksky.API.Services;
 using Locksky.Core.Entities;
 using Locksky.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.EntityFrameworkCore;
 
 namespace Locksky.API.Controllers;
@@ -29,6 +30,7 @@ public class ResetController : ControllerBase
     }
 
     [HttpPost("request")]
+    [EnableRateLimiting("reset")]
     public async Task<IActionResult> RequestReset([FromBody] ResetRequestDto dto)
     {
         var otp = GenerateOtp();
